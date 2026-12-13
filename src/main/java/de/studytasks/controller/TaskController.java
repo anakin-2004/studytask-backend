@@ -1,10 +1,12 @@
 package de.studytasks.controller;
 
 import de.studytasks.model.Task;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import de.studytasks.repository.TaskRepository;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -12,12 +14,36 @@ import java.util.List;
 @RequestMapping("/api/tasks")
 @CrossOrigin(origins = "https://studytasks-frontend.onrender.com")
 public class TaskController {
+
+    private final TaskRepository taskRepository;
+
+    public TaskController(TaskRepository taskRepository) {
+        this.taskRepository = taskRepository;
+    }
+
     @GetMapping
     public List<Task> getTasks() {
-        return List.of(
-            new Task(1L, "Milestone 1 abgeben", "Backend und Projektbeschreibung auf GitHub hochladen.", LocalDate.of(2026, 10, 18), false),
-            new Task(2L, "Mathe-Übungsblatt bearbeiten", "Aufgaben 1 bis 4 lösen.", LocalDate.of(2026, 10, 23), false),
-            new Task(3L, "Projektidee festlegen", "StudyTasks als Aufgabenplaner für Studierende auswählen.", LocalDate.of(2026, 10, 16), true)
-        );
+        return taskRepository.findAll(Sort.by("id"));
     }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Task createTask(@RequestBody CreateTaskRequest request) {
+        if (request.title() == null || request.title().isBlank() || request.dueDate() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Titel und Abgabedatum sind erforderlich."
+            );
+        }
+
+        Task task = new Task(
+                null,
+                request.title().trim(),
+                request.description(),
+                request.dueDate(),
+                false
+        );
+        return taskRepository.save(task);
+    }
+
+    public record CreateTaskRequest(String title, String description, LocalDate dueDate) {}
 }
